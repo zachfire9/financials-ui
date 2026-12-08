@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 2,
+  "exportedAt": "2026-12-08T00:00:00.000Z",
+  "plan": {
+    "drawdownYears": 25,
+    "annualWithdrawalCents": 0,
+    "annualWithdrawalInflationRateBasisPoints": 300,
+    "people": [
+      { "id": "person-1", "name": "Alex", "savingYears": 18 },
+      { "id": "person-2", "name": "Sam", "savingYears": 13 }
+    ],
+    "gapAnnualWithdrawalCents": 3000000,
+    "expenses": [
+      { "id": "expense-1", "name": "Housing", "annualAmountCents": 2400000 },
+      { "id": "expense-2", "name": "Healthcare", "annualAmountCents": 800000, "inflationRateBasisPoints": 500, "toYear": 4 },
+      { "id": "expense-3", "name": "Travel", "annualAmountCents": 600000, "toYear": 10 },
+      { "id": "expense-4", "name": "Other", "annualAmountCents": 1200000 }
+    ],
+    "mortgage": {
+      "balanceCents": 18000000,
+      "annualRateBasisPoints": 650,
+      "monthlyPaymentCents": 140000
+    },
+    "items": [
+      {
+        "id": "session-item-1",
+        "name": "Alex 401(k)",
+        "amountCents": 18000000,
+        "currency": "USD",
+        "annualReturnRateBasisPoints": 700,
+        "drawdownAnnualReturnRateBasisPoints": 500,
+        "annualContributionCents": 2300000,
+        "inflateAnnualContribution": true,
+        "ownerId": "person-1",
+        "sortOrder": 0
+      },
+      {
+        "id": "session-item-2",
+        "name": "Sam IRA",
+        "amountCents": 6000000,
+        "currency": "USD",
+        "annualReturnRateBasisPoints": 700,
+        "drawdownAnnualReturnRateBasisPoints": 500,
+        "annualContributionCents": 700000,
+        "inflateAnnualContribution": false,
+        "ownerId": "person-2",
+        "sortOrder": 1
+      },
+      {
+        "id": "session-item-3",
+        "name": "Joint brokerage",
+        "amountCents": 9000000,
+        "currency": "USD",
+        "annualReturnRateBasisPoints": 600,
+        "drawdownAnnualReturnRateBasisPoints": 450,
+        "annualContributionCents": 1200000,
+        "inflateAnnualContribution": false,
+        "withdrawalPriority": 1,
+        "sortOrder": 2
+      },
+      {
+        "id": "session-item-4",
+        "name": "Joint savings",
+        "amountCents": 4000000,
+        "currency": "USD",
+        "annualReturnRateBasisPoints": 400,
+        "annualContributionCents": 0,
+        "inflateAnnualContribution": false,
+        "withdrawalPriority": 3,
+        "sortOrder": 3
+      }
+    ]
+  },
+  "ui": {
+    "savingYears": "12",
+    "drawdownYears": "25",
+    "annualWithdrawal": "40,000",
+    "withdrawalInflationRate": "3",
+    "householdPlan": true,
+    "people": [
+      { "id": "person-1", "name": "Alex", "savingYears": "18" },
+      { "id": "person-2", "name": "Sam", "savingYears": "13" }
+    ],
+    "gapWithdrawal": "30,000",
+    "itemizeExpenses": true,
+    "expenses": [
+      { "id": "expense-1", "name": "Housing", "amount": "24,000", "inflationRate": "", "fromYear": "", "toYear": "" },
+      { "id": "expense-2", "name": "Healthcare", "amount": "8,000", "inflationRate": "5", "fromYear": "", "toYear": "4" },
+      { "id": "expense-3", "name": "Travel", "amount": "6,000", "inflationRate": "", "fromYear": "", "toYear": "10" },
+      { "id": "expense-4", "name": "Other", "amount": "12,000", "inflationRate": "", "fromYear": "", "toYear": "" }
+    ],
+    "mortgageEnabled": true,
+    "mortgage": { "balance": "180,000", "rate": "6.5", "payment": "1,400" },
+    "itemTimestamps": {
+      "session-item-1": { "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": "2026-01-01T00:00:00.000Z" },
+      "session-item-2": { "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": "2026-01-01T00:00:00.000Z" },
+      "session-item-3": { "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": "2026-01-01T00:00:00.000Z" },
+      "session-item-4": { "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": "2026-01-01T00:00:00.000Z" }
+    },
+    "lastSessionItemNumber": 4
+  }
+}
