@@ -36,7 +36,7 @@ The API must be running (`go run ./cmd/api` in financials-api) for projections t
 | `src/projectionErrors.ts` | Maps API and network errors to plain-language messages |
 | `src/savedSession.ts` | `localStorage` load/save for ephemeral mode |
 | `src/numberInput.ts`, `src/format.ts`, `src/itemValidation.ts` | Parsing user input, formatting money and percents, form validation |
-| `examples/` | Example backups; `src/examples.test.ts` checks their IDs and structure, and that each is documented in `examples/README.md` |
+| `examples/` | Example plan files (schema version 2); `src/examples.test.ts` checks their IDs and structure, and that each is documented in `examples/README.md` |
 | `template.yaml` | SAM template: S3 bucket, CloudFront distribution, security headers |
 | `infra/iam/` | Deploy role IAM policies (applied by hand, see below) |
 

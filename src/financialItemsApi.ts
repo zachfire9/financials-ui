@@ -81,6 +81,9 @@ export type ProjectionExpense = {
   // omitted ends are open.
   fromYear?: number
   toYear?: number
+  // Older way to set toYear ("the first N drawdown years"). The API still
+  // accepts it. New plans use toYear.
+  years?: number
 }
 
 export type ProjectionMortgage = {

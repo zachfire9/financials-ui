@@ -163,12 +163,10 @@ describe('Financial items app', () => {
     expect(screen.queryByRole('button', { name: /refresh/i })).not.toBeInTheDocument()
 
     const input = screen.getByLabelText(/import json backup/i)
-    const file = new File([
-      JSON.stringify({ schemaVersion: 1, exportedAt: '2026-01-03T00:00:00Z', items: [exampleItem] }),
-    ], 'financials-backup.json', { type: 'application/json' })
+    const file = new File([JSON.stringify(planBackup([exampleItem]))], 'financials-backup.json', { type: 'application/json' })
     fireEvent.change(input, { target: { files: [file] } })
 
-    expect(await screen.findByText(/backup imported into this browser session/i)).toBeInTheDocument()
+    expect(await screen.findByText(/plan imported into this browser session/i)).toBeInTheDocument()
     expect(screen.getByText('Example brokerage')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /edit example brokerage/i }))
@@ -249,19 +247,22 @@ describe('Financial items app', () => {
 
     render(<App />)
 
-    const backup = {
-      schemaVersion: 1,
-      exportedAt: '2026-01-03T00:00:00Z',
-      items: [
-        { ...exampleItem, id: 'session-item-2', name: 'Imported first', sortOrder: 0 },
-        { ...exampleItem, id: '', name: 'Imported missing ID', sortOrder: 1 },
-        { ...exampleItem, id: 'session-item-2', name: 'Imported duplicate ID', sortOrder: 2 },
-        { ...exampleItem, id: 'item_000009', name: 'Imported API item', sortOrder: 3 },
+    const file = new File(
+      [
+        JSON.stringify(
+          planBackup([
+            { ...exampleItem, id: 'session-item-2', name: 'Imported first', sortOrder: 0 },
+            { ...exampleItem, id: '', name: 'Imported missing ID', sortOrder: 1 },
+            { ...exampleItem, id: 'session-item-2', name: 'Imported duplicate ID', sortOrder: 2 },
+            { ...exampleItem, id: 'item_000009', name: 'Imported API item', sortOrder: 3 },
+          ]),
+        ),
       ],
-    }
-    const file = new File([JSON.stringify(backup)], 'financials-backup.json', { type: 'application/json' })
+      'financials-backup.json',
+      { type: 'application/json' },
+    )
     fireEvent.change(screen.getByLabelText(/import json backup/i), { target: { files: [file] } })
-    expect(await screen.findByText(/backup imported into this browser session/i)).toBeInTheDocument()
+    expect(await screen.findByText(/plan imported into this browser session/i)).toBeInTheDocument()
 
     addSessionItem('Added after import')
     await screen.findByText('Added after import')
@@ -285,15 +286,18 @@ describe('Financial items app', () => {
     addSessionItem('Existing account')
     await screen.findByText('Existing account')
 
-    const backup = {
-      schemaVersion: 1,
-      exportedAt: '2026-01-03T00:00:00Z',
-      items: [
-        exampleItem,
-        { ...exampleItem, id: 'item_000002', name: 'Broken item', currency: 'US', amountCents: undefined },
+    const file = new File(
+      [
+        JSON.stringify(
+          planBackup([
+            exampleItem,
+            { ...exampleItem, id: 'item_000002', name: 'Broken item', currency: 'US', amountCents: undefined },
+          ]),
+        ),
       ],
-    }
-    const file = new File([JSON.stringify(backup)], 'financials-backup.json', { type: 'application/json' })
+      'financials-backup.json',
+      { type: 'application/json' },
+    )
     fireEvent.change(screen.getByLabelText(/import json backup/i), { target: { files: [file] } })
 
     const error = await screen.findByText(/could not import backup/i)
@@ -836,9 +840,7 @@ describe('Financial items app', () => {
     render(<App />)
 
     const input = screen.getByLabelText(/import json backup/i)
-    const file = new File([
-      JSON.stringify({ schemaVersion: 1, exportedAt: '2026-01-03T00:00:00Z', items: [secondItem] }),
-    ], 'financials-backup.json', { type: 'application/json' })
+    const file = new File([JSON.stringify(planBackup([secondItem]))], 'financials-backup.json', { type: 'application/json' })
     fireEvent.change(input, { target: { files: [file] } })
     expect(await screen.findByText('Example savings')).toBeInTheDocument()
 
@@ -847,7 +849,7 @@ describe('Financial items app', () => {
     expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob))
     expect(click).toHaveBeenCalled()
     expect(fetchMock).not.toHaveBeenCalled()
-    expect(await screen.findByText(/session JSON exported/i)).toBeInTheDocument()
+    expect(await screen.findByText(/plan exported/i)).toBeInTheDocument()
   })
 
   it('loads financial items without the intro hero container', async () => {
@@ -1391,44 +1393,195 @@ describe('Financial items app', () => {
     ])
   })
 
-  it('exports and imports JSON backups for financial items', async () => {
-    const backup = {
-      schemaVersion: 1,
-      exportedAt: '2026-01-03T00:00:00Z',
-      items: [exampleItem],
-    }
-    const createObjectURL = vi.fn().mockReturnValue('blob:financial-backup')
-    const revokeObjectURL = vi.fn()
-    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL })
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  it('exports and imports a whole plan', async () => {
+    const blobs: Blob[] = []
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn((blob: Blob) => {
+        blobs.push(blob)
+        return 'blob:financial-backup'
+      }),
+      revokeObjectURL: vi.fn(),
+    })
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse([exampleItem]))
-      .mockResolvedValueOnce(jsonResponse(backup))
       .mockResolvedValueOnce(jsonResponse([secondItem]))
     vi.stubGlobal('fetch', fetchMock)
 
     render(<App />)
 
     expect(await screen.findByText('Example brokerage')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText(/drawdown years/i), { target: { value: '12' } })
+    fireEvent.change(screen.getByLabelText(/^annual withdrawal/i), { target: { value: '40,000' } })
     fireEvent.click(screen.getByRole('button', { name: /export json backup/i }))
 
-    await waitFor(() => expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/financial-items/backup', undefined))
-    expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob))
-    expect(click).toHaveBeenCalled()
-    expect(await screen.findByText(/backup exported/i)).toBeInTheDocument()
+    await waitFor(() => expect(blobs).toHaveLength(1))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const exported = JSON.parse(await readBlob(blobs[0])) as {
+      schemaVersion: number
+      plan: { drawdownYears: number; annualWithdrawalCents: number; items: Array<{ name: string; createdAt?: string }> }
+    }
+    expect(exported.schemaVersion).toBe(2)
+    expect(exported.plan.drawdownYears).toBe(12)
+    expect(exported.plan.annualWithdrawalCents).toBe(4_000_000)
+    expect(exported.plan.items[0].name).toBe('Example brokerage')
+    expect(exported.plan.items[0].createdAt).toBeUndefined()
+    expect(await screen.findByText(/plan exported/i)).toBeInTheDocument()
 
     const input = screen.getByLabelText(/import json backup/i)
-    const file = new File([JSON.stringify(backup)], 'financials-backup.json', { type: 'application/json' })
+    const file = new File(
+      [
+        JSON.stringify(
+          planBackup([secondItem], {
+            savingYears: 15,
+            drawdownYears: 20,
+            annualWithdrawalCents: 5_000_000,
+            annualWithdrawalInflationRateBasisPoints: 250,
+          }),
+        ),
+      ],
+      'financials-backup.json',
+      { type: 'application/json' },
+    )
     fireEvent.change(input, { target: { files: [file] } })
 
-    expect(await screen.findByText(/backup imported/i)).toBeInTheDocument()
-    expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/financial-items/backup', {
+    expect(await screen.findByText(/plan imported/i)).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/financial-items/backup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(backup),
+      body: expect.any(String),
     })
+    const posted = JSON.parse((fetchMock.mock.calls[1][1] as RequestInit).body as string) as {
+      schemaVersion: number
+      items: Array<{ name: string }>
+    }
+    expect(posted.schemaVersion).toBe(1)
+    expect(posted.items.map((entry) => entry.name)).toEqual(['Example savings'])
     expect(screen.getByText('Example savings')).toBeInTheDocument()
+    expect(screen.getByLabelText(/saving years/i)).toHaveValue('15')
+    expect(screen.getByLabelText(/drawdown years/i)).toHaveValue('20')
+    expect(screen.getByLabelText(/^annual withdrawal/i)).toHaveValue('50000.00')
+    expect(screen.getByLabelText('Inflation (%)')).toHaveValue('2.50')
+  })
+
+  it('does not replace the current plan when the file is not schema version 2', async () => {
+    vi.stubEnv('VITE_FINANCIALS_SESSION_MODE', 'ephemeral')
+    vi.stubGlobal('fetch', vi.fn())
+
+    render(<App />)
+    addSessionItem('Existing account')
+    await screen.findByText('Existing account')
+    fireEvent.change(screen.getByLabelText(/saving years/i), { target: { value: '22' } })
+
+    const file = new File(
+      [JSON.stringify({ schemaVersion: 1, exportedAt: '2026-01-03T00:00:00.000Z', items: [exampleItem] })],
+      'financials-backup.json',
+      { type: 'application/json' },
+    )
+    fireEvent.change(screen.getByLabelText(/import json backup/i), { target: { files: [file] } })
+
+    const error = await screen.findByText(/could not import backup/i)
+    expect(error).toHaveTextContent(/schema version 1/)
+    expect(screen.getByText('Existing account')).toBeInTheDocument()
+    expect(screen.queryByText('Example brokerage')).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/saving years/i)).toHaveValue('22')
+  })
+
+  it('does not export a plan the form cannot calculate', async () => {
+    vi.stubEnv('VITE_FINANCIALS_SESSION_MODE', 'ephemeral')
+    const createObjectURL = vi.fn()
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL: vi.fn() })
+    vi.stubGlobal('fetch', vi.fn())
+
+    render(<App />)
+    addSessionItem('Existing account')
+    await screen.findByText('Existing account')
+    fireEvent.change(screen.getByLabelText(/drawdown years/i), { target: { value: '50' } })
+    fireEvent.change(screen.getByLabelText(/^annual withdrawal/i), { target: { value: '0.00' } })
+    fireEvent.click(screen.getByRole('button', { name: /export json backup/i }))
+
+    expect(await screen.findByText(/fix the highlighted settings before exporting/i)).toBeInTheDocument()
+    expect(screen.getByText('Enter how much to withdraw each year, or set drawdown years to 0.')).toBeInTheDocument()
+    expect(createObjectURL).not.toHaveBeenCalled()
+    expect(screen.getByText('Existing account')).toBeInTheDocument()
+  })
+
+  it('round-trips the whole form through export and import', async () => {
+    vi.stubEnv('VITE_FINANCIALS_SESSION_MODE', 'ephemeral')
+    const blobs: Blob[] = []
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn((blob: Blob) => {
+        blobs.push(blob)
+        return 'blob:financial-backup'
+      }),
+      revokeObjectURL: vi.fn(),
+    })
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const fetchMock = vi.fn().mockImplementation(async () => jsonResponse(exampleProjection))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const firstVisit = render(<App />)
+    addSessionItem('Brokerage')
+    await screen.findByText('Brokerage')
+    fireEvent.change(screen.getByLabelText(/saving years/i), { target: { value: '12' } })
+    fireEvent.change(screen.getByLabelText('Inflation (%)'), { target: { value: '3' } })
+    fireEvent.click(screen.getByLabelText('Two of us, retiring at different times'))
+    fireEvent.change(within(screen.getByRole('group', { name: 'Person 1' })).getByLabelText('Name'), { target: { value: 'Alex' } })
+    fireEvent.change(within(screen.getByRole('group', { name: 'Person 1' })).getByLabelText('Years until retiring'), { target: { value: '18' } })
+    fireEvent.change(within(screen.getByRole('group', { name: 'Person 2' })).getByLabelText('Name'), { target: { value: 'Sam' } })
+    fireEvent.change(within(screen.getByRole('group', { name: 'Person 2' })).getByLabelText('Years until retiring'), { target: { value: '13' } })
+    const gap = screen.getByRole('region', { name: 'While one of you still works' })
+    fireEvent.change(within(gap).getByLabelText('Withdrawal per year'), { target: { value: '30,000' } })
+    const retired = screen.getByRole('region', { name: 'Once you’ve both retired' })
+    fireEvent.change(within(retired).getByLabelText('For how many years'), { target: { value: '25' } })
+    fireEvent.change(within(retired).getByLabelText('Withdrawal per year'), { target: { value: '80,000' } })
+    fireEvent.click(screen.getByLabelText('Include a mortgage'))
+    fireEvent.change(screen.getByLabelText('Left to pay'), { target: { value: '180,000' } })
+    fireEvent.change(screen.getByLabelText('APR (%)'), { target: { value: '6.5' } })
+    fireEvent.change(screen.getByLabelText('Monthly payment'), { target: { value: '1,400' } })
+    fireEvent.click(screen.getByLabelText('Include a mortgage'))
+
+    fireEvent.click(screen.getByRole('button', { name: /export json backup/i }))
+    await waitFor(() => expect(blobs).toHaveLength(1))
+    const exported = JSON.parse(await readBlob(blobs[0])) as { plan: Record<string, unknown> }
+    expect(exported.plan.savingYears).toBeUndefined()
+    expect(exported.plan.mortgage).toBeUndefined()
+    expect(exported.plan.people).toEqual([
+      { id: 'person-1', name: 'Alex', savingYears: 18 },
+      { id: 'person-2', name: 'Sam', savingYears: 13 },
+    ])
+    firstVisit.unmount()
+    window.localStorage.clear()
+
+    render(<App />)
+    const file = new File([JSON.stringify(exported)], 'financials-backup.json', { type: 'application/json' })
+    fireEvent.change(screen.getByLabelText(/import json backup/i), { target: { files: [file] } })
+    expect(await screen.findByText('Brokerage')).toBeInTheDocument()
+    expect(screen.getByLabelText('Two of us, retiring at different times')).toBeChecked()
+    const importedGap = screen.getByRole('region', { name: 'While one of you still works' })
+    const importedRetired = screen.getByRole('region', { name: 'Once you’ve both retired' })
+    expect(within(screen.getByRole('group', { name: 'Person 1' })).getByLabelText('Name')).toHaveValue('Alex')
+    expect(within(screen.getByRole('group', { name: 'Person 1' })).getByLabelText('Years until retiring')).toHaveValue('18')
+    expect(within(screen.getByRole('group', { name: 'Person 2' })).getByLabelText('Name')).toHaveValue('Sam')
+    expect(within(importedGap).getByLabelText('Withdrawal per year')).toHaveValue('30,000')
+    expect(within(importedRetired).getByLabelText('For how many years')).toHaveValue('25')
+    expect(within(importedRetired).getByLabelText('Withdrawal per year')).toHaveValue('80,000')
+    expect(screen.getByLabelText('Inflation (%)')).toHaveValue('3')
+    expect(screen.getByLabelText('Include a mortgage')).not.toBeChecked()
+
+    fireEvent.click(screen.getByRole('button', { name: /calculate projection/i }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    expect(requestBodyAt(fetchMock, 0)).toEqual(exported.plan)
+
+    fireEvent.click(screen.getByLabelText('Two of us, retiring at different times'))
+    expect(screen.getByLabelText(/saving years/i)).toHaveValue('12')
+    fireEvent.click(screen.getByLabelText('Include a mortgage'))
+    expect(screen.getByLabelText('Left to pay')).toHaveValue('180,000')
+    expect(screen.getByLabelText('APR (%)')).toHaveValue('6.5')
+    expect(screen.getByLabelText('Monthly payment')).toHaveValue('1,400')
   })
 
   it('keeps the last successful projection visible when recalculation fails', async () => {
@@ -1498,8 +1651,37 @@ function stubBackupDownload() {
       reader.onerror = () => reject(reader.error)
       reader.readAsText(blobs[blobs.length - 1])
     })
-    const backup = JSON.parse(text) as { items: Array<{ id: string; name: string }> }
-    return backup.items
+    const backup = JSON.parse(text) as { plan: { items: Array<{ id: string; name: string }> } }
+    return backup.plan.items
+  }
+}
+
+function readBlob(blob: Blob) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsText(blob)
+  })
+}
+
+function planItem(item: object) {
+  const { createdAt: _createdAt, updatedAt: _updatedAt, ...rest } = item as Record<string, unknown>
+  return rest
+}
+
+function planBackup(items: object[], plan: Record<string, unknown> = {}) {
+  return {
+    schemaVersion: 2,
+    exportedAt: '2026-01-03T00:00:00.000Z',
+    plan: {
+      savingYears: 10,
+      drawdownYears: 0,
+      annualWithdrawalCents: 0,
+      annualWithdrawalInflationRateBasisPoints: 300,
+      ...plan,
+      items: items.map(planItem),
+    },
   }
 }
 

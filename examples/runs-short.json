@@ -1,57 +1,151 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "exportedAt": "2026-11-02T00:00:00Z",
-  "items": [
-    {
-      "id": "session-item-1",
-      "name": "401(k)",
-      "amountCents": 18500000,
-      "currency": "USD",
-      "annualReturnRateBasisPoints": 700,
-      "annualContributionCents": 2300000,
-      "inflateAnnualContribution": true,
-      "sortOrder": 0,
-      "createdAt": "2026-01-01T00:00:00Z",
-      "updatedAt": "2026-01-01T00:00:00Z",
-      "drawdownAnnualReturnRateBasisPoints": 500
+  "plan": {
+    "savingYears": 18,
+    "drawdownYears": 32,
+    "annualWithdrawalCents": 8500000,
+    "annualWithdrawalInflationRateBasisPoints": 300,
+    "items": [
+      {
+        "id": "session-item-1",
+        "name": "401(k)",
+        "amountCents": 18500000,
+        "currency": "USD",
+        "annualReturnRateBasisPoints": 700,
+        "annualContributionCents": 2300000,
+        "inflateAnnualContribution": true,
+        "sortOrder": 0,
+        "drawdownAnnualReturnRateBasisPoints": 500
+      },
+      {
+        "id": "session-item-2",
+        "name": "Roth IRA",
+        "amountCents": 6200000,
+        "currency": "USD",
+        "annualReturnRateBasisPoints": 700,
+        "annualContributionCents": 700000,
+        "inflateAnnualContribution": false,
+        "sortOrder": 1,
+        "drawdownAnnualReturnRateBasisPoints": 500
+      },
+      {
+        "id": "session-item-3",
+        "name": "Brokerage",
+        "amountCents": 4800000,
+        "currency": "USD",
+        "annualReturnRateBasisPoints": 650,
+        "annualContributionCents": 600000,
+        "inflateAnnualContribution": false,
+        "sortOrder": 2
+      },
+      {
+        "id": "session-item-4",
+        "name": "High-yield savings",
+        "amountCents": 2500000,
+        "currency": "USD",
+        "annualReturnRateBasisPoints": 400,
+        "annualContributionCents": 0,
+        "inflateAnnualContribution": false,
+        "sortOrder": 3,
+        "drawdownAnnualReturnRateBasisPoints": 300
+      }
+    ]
+  },
+  "ui": {
+    "savingYears": "18",
+    "drawdownYears": "32",
+    "annualWithdrawal": "85000.00",
+    "withdrawalInflationRate": "3.00",
+    "householdPlan": false,
+    "people": [
+      {
+        "id": "person-1",
+        "name": "Person 1",
+        "savingYears": "10"
+      },
+      {
+        "id": "person-2",
+        "name": "Person 2",
+        "savingYears": "10"
+      }
+    ],
+    "gapWithdrawal": "0.00",
+    "itemizeExpenses": false,
+    "expenses": [
+      {
+        "id": "expense-1",
+        "name": "Housing",
+        "amount": "",
+        "inflationRate": "",
+        "fromYear": "",
+        "toYear": ""
+      },
+      {
+        "id": "expense-2",
+        "name": "Food",
+        "amount": "",
+        "inflationRate": "",
+        "fromYear": "",
+        "toYear": ""
+      },
+      {
+        "id": "expense-3",
+        "name": "Healthcare",
+        "amount": "",
+        "inflationRate": "",
+        "fromYear": "",
+        "toYear": ""
+      },
+      {
+        "id": "expense-4",
+        "name": "Travel",
+        "amount": "",
+        "inflationRate": "",
+        "fromYear": "",
+        "toYear": ""
+      },
+      {
+        "id": "expense-5",
+        "name": "Taxes",
+        "amount": "",
+        "inflationRate": "",
+        "fromYear": "",
+        "toYear": ""
+      },
+      {
+        "id": "expense-6",
+        "name": "Other",
+        "amount": "",
+        "inflationRate": "",
+        "fromYear": "",
+        "toYear": ""
+      }
+    ],
+    "mortgageEnabled": false,
+    "mortgage": {
+      "balance": "",
+      "rate": "",
+      "payment": ""
     },
-    {
-      "id": "session-item-2",
-      "name": "Roth IRA",
-      "amountCents": 6200000,
-      "currency": "USD",
-      "annualReturnRateBasisPoints": 700,
-      "annualContributionCents": 700000,
-      "inflateAnnualContribution": false,
-      "sortOrder": 1,
-      "createdAt": "2026-01-01T00:00:00Z",
-      "updatedAt": "2026-01-01T00:00:00Z",
-      "drawdownAnnualReturnRateBasisPoints": 500
+    "itemTimestamps": {
+      "session-item-1": {
+        "createdAt": "2026-01-01T00:00:00Z",
+        "updatedAt": "2026-01-01T00:00:00Z"
+      },
+      "session-item-2": {
+        "createdAt": "2026-01-01T00:00:00Z",
+        "updatedAt": "2026-01-01T00:00:00Z"
+      },
+      "session-item-3": {
+        "createdAt": "2026-01-01T00:00:00Z",
+        "updatedAt": "2026-01-01T00:00:00Z"
+      },
+      "session-item-4": {
+        "createdAt": "2026-01-01T00:00:00Z",
+        "updatedAt": "2026-01-01T00:00:00Z"
+      }
     },
-    {
-      "id": "session-item-3",
-      "name": "Brokerage",
-      "amountCents": 4800000,
-      "currency": "USD",
-      "annualReturnRateBasisPoints": 650,
-      "annualContributionCents": 600000,
-      "inflateAnnualContribution": false,
-      "sortOrder": 2,
-      "createdAt": "2026-01-01T00:00:00Z",
-      "updatedAt": "2026-01-01T00:00:00Z"
-    },
-    {
-      "id": "session-item-4",
-      "name": "High-yield savings",
-      "amountCents": 2500000,
-      "currency": "USD",
-      "annualReturnRateBasisPoints": 400,
-      "annualContributionCents": 0,
-      "inflateAnnualContribution": false,
-      "sortOrder": 3,
-      "createdAt": "2026-01-01T00:00:00Z",
-      "updatedAt": "2026-01-01T00:00:00Z",
-      "drawdownAnnualReturnRateBasisPoints": 300
-    }
-  ]
+    "lastSessionItemNumber": 4
+  }
 }

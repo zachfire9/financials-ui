@@ -3,10 +3,8 @@ import {
   calculateProjection,
   createFinancialItem,
   deleteFinancialItem,
-  exportFinancialItemsBackup,
   FinancialItem,
   FinancialItemPayload,
-  FinancialItemsBackup,
   importFinancialItemsBackup,
   listFinancialItems,
   Projection,
@@ -24,7 +22,6 @@ import {
   presetExpenses,
   totalExpensesCents,
   totalExpensesForYearCents,
-  validateExpenses,
   type ExpenseErrors,
   type ExpenseField,
   type ExpenseForm,
@@ -39,18 +36,15 @@ import {
   type MortgageForm,
 } from './mortgage'
 import { accountColors, otherAccountColor } from './charts/chartUtils'
-import { formatCurrency, formatRate, formatWholeCurrency, pluralize } from './format'
+import { basisPointsToInput, centsToInput, formatCurrency, formatRate, formatWholeCurrency, pluralize } from './format'
 import { parseHundredths, parseWholeNumber } from './numberInput'
 import { ProjectionResults } from './ProjectionResults'
-import {
-  maximumInflationPercent,
-  maximumProjectionYears,
-  projectionMessages,
-  translateProjectionError,
-  type ProjectionField,
-} from './projectionErrors'
-import { currencyCodePattern, importedItemProblems } from './itemValidation'
+import { maximumProjectionYears, translateProjectionError, type ProjectionField } from './projectionErrors'
+import { currencyCodePattern } from './itemValidation'
+import { buildPlanFile, itemsBackupForApi, parsePlanFile, type RestoredPlan } from './planFile'
+import { buildProjectionRequest, itemToPayload } from './projectionRequest'
 import { clearSavedSession, loadSavedSession, saveSession } from './savedSession'
+import { highestSessionItemNumber, sessionItemID } from './sessionIds'
 
 const emptyForm = {
   name: '',
@@ -247,23 +241,21 @@ function App() {
     }
   }
 
-  async function handleBackupExport() {
+  function handleBackupExport() {
     setBackupMessage(null)
     setErrorMessage(null)
 
-    try {
-      if (isEphemeralSession) {
-        downloadJSONBackup(backupFromItems(items))
-        setBackupMessage('Session JSON exported. Keep real financial backup JSON out of git.')
-        return
-      }
-
-      const backup = await exportFinancialItemsBackup()
-      downloadJSONBackup(backup)
-      setBackupMessage('Backup exported. Keep real financial backup JSON out of git.')
-    } catch (error) {
-      setErrorMessage(getErrorMessage(error))
+    const built = buildPlanFile(currentPlanSource(), new Date().toISOString())
+    setProjectionFieldErrors(built.errors)
+    setExpenseErrors(built.expenseErrors)
+    setMortgageErrors(built.mortgageErrors)
+    if (!built.file) {
+      setBackupMessage('Fix the highlighted settings before exporting.')
+      return
     }
+
+    downloadJSONBackup(built.file)
+    setBackupMessage('Plan exported. Keep real financial backup JSON out of git.')
   }
 
   async function handleBackupImport(event: ChangeEvent<HTMLInputElement>) {
@@ -279,23 +271,72 @@ function App() {
 
     try {
       const text = await readTextFile(file)
-      const backup = JSON.parse(text) as FinancialItemsBackup
-      if (isEphemeralSession) {
-        const importedItems = backupItemsFromJSON(backup)
-        setItems(importedItems.sort(compareFinancialItems))
-        setProjection(null)
-        resetForm()
-        setBackupMessage('Backup imported into this browser session.')
+      let parsedJson: unknown
+      try {
+        parsedJson = JSON.parse(text)
+      } catch {
+        setErrorMessage('Could not import backup. This file isn’t valid JSON.')
+        return
+      }
+      const parsed = parsePlanFile(parsedJson)
+      if (!parsed.ok) {
+        setErrorMessage(`Could not import backup. ${parsed.error}`)
         return
       }
 
-      const importedItems = await importFinancialItemsBackup(backup)
-      setItems(importedItems.sort(compareFinancialItems))
-      setProjection(null)
-      setBackupMessage('Backup imported. Financial items and projections were refreshed.')
+      if (!isEphemeralSession) {
+        const importedItems = await importFinancialItemsBackup(itemsBackupForApi(parsed.restored.items, new Date().toISOString()))
+        applyRestoredPlan(parsed.restored, importedItems)
+        setBackupMessage('Plan imported. Accounts were saved and the projection settings were restored.')
+        return
+      }
+
+      applyRestoredPlan(parsed.restored)
+      setBackupMessage('Plan imported into this browser session.')
     } catch (error) {
       setErrorMessage(`Could not import backup. ${getErrorMessage(error)}`)
     }
+  }
+
+  function currentPlanSource() {
+    return {
+      items,
+      savingYears: projectionSavingYears,
+      drawdownYears: projectionDrawdownYears,
+      annualWithdrawal: projectionAnnualWithdrawal,
+      withdrawalInflationRate: projectionWithdrawalInflationRate,
+      householdPlan,
+      people,
+      gapWithdrawal,
+      itemizeExpenses,
+      expenses,
+      mortgageEnabled,
+      mortgage: mortgageForm,
+      lastSessionItemNumber: Math.max(lastSessionItemNumber.current, highestSessionItemNumber(items)),
+    }
+  }
+
+  function applyRestoredPlan(restored: RestoredPlan, nextItems = restored.items) {
+    lastSessionItemNumber.current = Math.max(restored.lastSessionItemNumber, highestSessionItemNumber(nextItems))
+    setItems([...nextItems].sort(compareFinancialItems))
+    setProjectionSavingYears(restored.form.savingYears)
+    setProjectionDrawdownYears(restored.form.drawdownYears)
+    setProjectionAnnualWithdrawal(restored.form.annualWithdrawal)
+    setProjectionWithdrawalInflationRate(restored.form.withdrawalInflationRate)
+    setHouseholdPlan(restored.form.householdPlan)
+    setPeople(restored.form.people)
+    setGapWithdrawal(restored.form.gapWithdrawal)
+    setItemizeExpenses(restored.form.itemizeExpenses)
+    setExpenses(restored.form.expenses)
+    setExpenseErrors({})
+    setMortgageEnabled(restored.form.mortgageEnabled)
+    setMortgageForm(restored.form.mortgage)
+    setMortgageErrors({})
+    setProjection(null)
+    setProjectionPeople(null)
+    setProjectionItemsSignature(null)
+    setProjectionFieldErrors({})
+    resetForm()
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -596,14 +637,14 @@ function App() {
     setEditScrollRequest((request) => request + 1)
     setForm({
       name: item.name,
-      amount: centsToDollarsInput(item.amountCents),
+      amount: centsToInput(item.amountCents),
       currency: item.currency,
-      annualReturnRate: basisPointsToPercentInput(item.annualReturnRateBasisPoints),
+      annualReturnRate: basisPointsToInput(item.annualReturnRateBasisPoints),
       drawdownAnnualReturnRate:
         item.drawdownAnnualReturnRateBasisPoints === undefined
           ? ''
-          : basisPointsToPercentInput(item.drawdownAnnualReturnRateBasisPoints),
-      annualContribution: centsToDollarsInput(item.annualContributionCents),
+          : basisPointsToInput(item.drawdownAnnualReturnRateBasisPoints),
+      annualContribution: centsToInput(item.annualContributionCents),
       inflateAnnualContribution: item.inflateAnnualContribution,
       owner: item.ownerId ?? '',
       withdrawalPriority: item.withdrawalPriority === 1 || item.withdrawalPriority === 3 ? String(item.withdrawalPriority) : '',
@@ -685,27 +726,27 @@ function App() {
 
   async function handleProjectionSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const { request: projectionInputs, errors } = validateProjectionForm(
-      {
+    const built = buildProjectionRequest({
+      values: {
         savingYears: projectionSavingYears,
         drawdownYears: projectionDrawdownYears,
         annualWithdrawal: projectionAnnualWithdrawal,
         withdrawalInflationRate: projectionWithdrawalInflationRate,
         gapWithdrawal,
       },
-      householdPlan ? people : null,
-      { itemized: itemizeExpenses },
-    )
-    const expenseResult = itemizeExpenses ? validateExpenses(expenses) : { expenses: null, errors: {} }
-    const mortgageResult = mortgageEnabled ? validateMortgage(mortgageForm, planCurrency) : { mortgage: null, errors: {} }
-    setProjectionFieldErrors(errors)
-    setExpenseErrors(expenseResult.errors)
-    setMortgageErrors(mortgageResult.errors)
-    if (
-      !projectionInputs ||
-      (itemizeExpenses && !expenseResult.expenses) ||
-      (mortgageEnabled && !mortgageResult.mortgage)
-    ) {
+      people: householdPlan ? people : null,
+      itemizeExpenses,
+      expenses,
+      mortgageEnabled,
+      mortgage: mortgageForm,
+      currency: planCurrency,
+      items,
+      includeItems: isEphemeralSession,
+    })
+    setProjectionFieldErrors(built.errors)
+    setExpenseErrors(built.expenseErrors)
+    setMortgageErrors(built.mortgageErrors)
+    if (!built.request) {
       return
     }
 
@@ -714,16 +755,11 @@ function App() {
     setProjectionMessage(null)
 
     try {
-      const projectionRequest = {
-        ...projectionInputs,
-        ...(itemizeExpenses && expenseResult.expenses ? { expenses: expenseResult.expenses, annualWithdrawalCents: 0 } : {}),
-        ...(mortgageEnabled && mortgageResult.mortgage ? { mortgage: mortgageResult.mortgage } : {}),
-        ...(isEphemeralSession ? { items: items.map((item) => ({ id: item.id, ...itemToPayload(item) })) } : {}),
-      }
+      const projectionRequest = built.request
       const itemsSignature = signatureForProjection(items)
       const nextProjection = await calculateProjection(projectionRequest)
       setProjection(nextProjection)
-      setProjectionPeople(projectionInputs.people ?? null)
+      setProjectionPeople(projectionRequest.people ?? null)
       setProjectionItemsSignature(itemsSignature)
     } catch (error) {
       const { fieldErrors, messages } = translateProjectionError(
@@ -1262,50 +1298,6 @@ function readTextFile(file: File) {
   })
 }
 
-function backupItemsFromJSON(backup: FinancialItemsBackup) {
-  if (!backup || !Array.isArray(backup.items)) {
-    throw new Error('Backup JSON must include an items array.')
-  }
-  const problems = backup.items.flatMap((item, index) => importedItemProblems(item, index))
-  if (problems.length > 0) {
-    const shown = problems.slice(0, 3).join(' ')
-    throw new Error(problems.length > 3 ? `${shown} (and ${pluralize(problems.length - 3, 'more problem', 'more problems')})` : shown)
-  }
-
-  // Keep each ID the first time it appears. Missing or repeated IDs get new
-  // numbers above the highest session-item number in the file.
-  const seenIDs = new Set<string>()
-  let lastSessionItemNumber = highestSessionItemNumber(backup.items)
-  return backup.items.map((item, index) => ({
-    ...item,
-    id: (() => {
-      const id = typeof item.id === 'string' ? item.id.trim() : ''
-      if (id !== '' && !seenIDs.has(id)) {
-        seenIDs.add(id)
-        return id
-      }
-      lastSessionItemNumber += 1
-      const freshID = sessionItemID(lastSessionItemNumber)
-      seenIDs.add(freshID)
-      return freshID
-    })(),
-    drawdownAnnualReturnRateBasisPoints: item.drawdownAnnualReturnRateBasisPoints ?? undefined,
-    inflateAnnualContribution: item.inflateAnnualContribution ?? false,
-    ownerId: item.ownerId || undefined,
-    sortOrder: item.sortOrder ?? index,
-    createdAt: item.createdAt || new Date().toISOString(),
-    updatedAt: item.updatedAt || new Date().toISOString(),
-  }))
-}
-
-function backupFromItems(items: FinancialItem[]): FinancialItemsBackup {
-  return {
-    schemaVersion: 1,
-    exportedAt: new Date().toISOString(),
-    items,
-  }
-}
-
 function localItemFromPayload(payload: FinancialItemPayload, id: string, createdAt = new Date().toISOString()): FinancialItem {
   const now = new Date().toISOString()
   return {
@@ -1324,19 +1316,6 @@ function localItemFromPayload(payload: FinancialItemPayload, id: string, created
     createdAt,
     updatedAt: now,
   }
-}
-
-const sessionItemIDPattern = /^session-item-(\d+)$/
-
-function sessionItemID(sessionItemNumber: number) {
-  return `session-item-${sessionItemNumber}`
-}
-
-function highestSessionItemNumber(items: Array<{ id?: unknown }>) {
-  return items.reduce((highest, item) => {
-    const match = typeof item.id === 'string' ? sessionItemIDPattern.exec(item.id.trim()) : null
-    return match ? Math.max(highest, Number(match[1])) : highest
-  }, 0)
 }
 
 function isEphemeralSessionMode() {
@@ -1460,99 +1439,6 @@ function describeHouseholdTimeline(people: PersonForm[]) {
   return { hasGap: true, gap: `${span}, ${first.name} is retired and ${last.name} is still working.`, drawdown, bothRetiredAfter }
 }
 
-type ProjectionInputs = {
-  savingYears?: number
-  drawdownYears: number
-  annualWithdrawalCents: number
-  annualWithdrawalInflationRateBasisPoints: number
-  people?: ProjectionPerson[]
-  gapAnnualWithdrawalCents?: number
-}
-
-type ProjectionFormValues = {
-  savingYears: string
-  drawdownYears: string
-  annualWithdrawal: string
-  withdrawalInflationRate: string
-  gapWithdrawal: string
-}
-
-// Validates the settings. With household people, each person's years replace
-// the single saving years, and the gap withdrawal applies between retirements.
-function validateProjectionForm(
-  values: ProjectionFormValues,
-  people: PersonForm[] | null,
-  { itemized = false }: { itemized?: boolean } = {},
-): { request: ProjectionInputs | null; errors: FieldErrors<ProjectionField> } {
-  const errors: FieldErrors<ProjectionField> = {}
-  const personYears = (people ?? []).map((person) => parseWholeNumber(person.savingYears, 0, maximumProjectionYears))
-  ;(people ?? []).forEach((person, index) => {
-    if (person.name.trim() === '') errors[`personName${index}` as ProjectionField] = projectionMessages.personName
-    if (personYears[index] === null) errors[`personYears${index}` as ProjectionField] = projectionMessages.years
-  })
-  const gapAnnualWithdrawalCents = people ? parseHundredths(values.gapWithdrawal) : 0
-  if (gapAnnualWithdrawalCents === null) errors.gapWithdrawal = projectionMessages.dollarAmount
-  const savingYears = people
-    ? personYears.every((years) => years !== null)
-      ? Math.max(...(personYears as number[]))
-      : null
-    : parseWholeNumber(values.savingYears, 0, maximumProjectionYears)
-  const drawdownYears =
-    values.drawdownYears.trim() === '' ? 0 : parseWholeNumber(values.drawdownYears, 0, maximumProjectionYears)
-  // Itemized expenses replace the single amount; they're validated separately.
-  const annualWithdrawalCents = itemized ? 0 : parseHundredths(values.annualWithdrawal)
-  const annualWithdrawalInflationRateBasisPoints = parseHundredths(values.withdrawalInflationRate)
-
-  if (savingYears === null && !people) errors.savingYears = projectionMessages.years
-  if (drawdownYears === null) errors.drawdownYears = projectionMessages.years
-  if (annualWithdrawalCents === null) errors.annualWithdrawal = projectionMessages.dollarAmount
-  if (annualWithdrawalInflationRateBasisPoints === null) errors.withdrawalInflationRate = projectionMessages.inflation
-
-  // The same rules the projection API enforces, so they show up next to the
-  // field instead of as an API error.
-  if (savingYears !== null && drawdownYears !== null && savingYears + drawdownYears === 0) {
-    errors.drawdownYears = projectionMessages.noYears
-  }
-  if (!itemized && drawdownYears !== null && drawdownYears > 0 && annualWithdrawalCents === 0) {
-    errors.annualWithdrawal = projectionMessages.withdrawalRequired
-  }
-  if (annualWithdrawalInflationRateBasisPoints !== null && annualWithdrawalInflationRateBasisPoints > maximumInflationPercent * 100) {
-    errors.withdrawalInflationRate = projectionMessages.inflationRange
-  }
-
-  if (
-    savingYears === null ||
-    drawdownYears === null ||
-    annualWithdrawalCents === null ||
-    annualWithdrawalInflationRateBasisPoints === null ||
-    gapAnnualWithdrawalCents === null ||
-    Object.keys(errors).length > 0
-  ) {
-    return { request: null, errors }
-  }
-
-  if (people) {
-    return {
-      request: {
-        drawdownYears,
-        annualWithdrawalCents,
-        annualWithdrawalInflationRateBasisPoints,
-        people: people.map((person, index) => ({
-          id: person.id,
-          name: person.name.trim(),
-          savingYears: personYears[index] as number,
-        })),
-        gapAnnualWithdrawalCents,
-      },
-      errors,
-    }
-  }
-  return {
-    request: { savingYears, drawdownYears, annualWithdrawalCents, annualWithdrawalInflationRateBasisPoints },
-    errors,
-  }
-}
-
 function withoutField<Field extends string>(errors: FieldErrors<Field>, field: Field): FieldErrors<Field> {
   if (!(field in errors)) {
     return errors
@@ -1583,33 +1469,6 @@ function signatureForProjection(items: FinancialItem[]) {
   )
 }
 
-function itemToPayload(item: FinancialItem): FinancialItemPayload {
-  const payload: FinancialItemPayload = {
-    name: item.name,
-    amountCents: item.amountCents,
-    currency: item.currency,
-    annualReturnRateBasisPoints: item.annualReturnRateBasisPoints,
-    annualContributionCents: item.annualContributionCents,
-    inflateAnnualContribution: item.inflateAnnualContribution,
-    sortOrder: item.sortOrder,
-  }
-
-  if (item.drawdownAnnualReturnRateBasisPoints !== undefined) {
-    payload.drawdownAnnualReturnRateBasisPoints = item.drawdownAnnualReturnRateBasisPoints
-  }
-  if (item.ownerId) {
-    payload.ownerId = item.ownerId
-  }
-  if (item.withdrawalPriority === 1 || item.withdrawalPriority === 3) {
-    payload.withdrawalPriority = item.withdrawalPriority
-  }
-  if (item.withdrawalAvailableAfterYear !== undefined) {
-    payload.withdrawalAvailableAfterYear = item.withdrawalAvailableAfterYear
-  }
-
-  return payload
-}
-
 function compareFinancialItems(left: FinancialItem, right: FinancialItem) {
   if (left.sortOrder !== right.sortOrder) {
     return left.sortOrder - right.sortOrder
@@ -1623,18 +1482,6 @@ function nextSortOrder(items: FinancialItem[]) {
   }
   return Math.max(...items.map((item) => item.sortOrder)) + 1
 }
-
-function centsToDollarsInput(value: number) {
-  return (value / 100).toFixed(2)
-}
-
-function basisPointsToPercentInput(value: number) {
-  return (value / 100).toFixed(2)
-}
-
-
-
-
 
 function describeGrowth(item: FinancialItem) {
   const growth = `Grows ${formatRate(item.annualReturnRateBasisPoints)} a year`

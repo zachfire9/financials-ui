@@ -53,3 +53,13 @@ export function formatRate(basisPoints: number) {
   const percent = basisPoints / 100
   return `${Number.isInteger(percent) ? percent.toFixed(0) : percent.toFixed(2).replace(/0$/, '')}%`
 }
+
+/** Dollar field text for a cent amount, such as 100050 → "1000.50". */
+export function centsToInput(cents: number) {
+  return (cents / 100).toFixed(2)
+}
+
+/** Percent field text for basis points, such as 650 → "6.50". */
+export function basisPointsToInput(basisPoints: number) {
+  return (basisPoints / 100).toFixed(2)
+}

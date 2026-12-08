@@ -1,38 +1,124 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "exportedAt": "2026-11-02T00:00:00Z",
-  "items": [
-    {
-      "id": "session-item-2",
-      "name": "Roth IRA",
-      "amountCents": 3000000,
-      "currency": "USD",
-      "annualReturnRateBasisPoints": 700,
-      "annualContributionCents": 700000,
-      "inflateAnnualContribution": false,
-      "sortOrder": 0,
-      "createdAt": "2026-01-01T00:00:00Z",
-      "updatedAt": "2026-01-01T00:00:00Z"
+  "plan": {
+    "savingYears": 10,
+    "drawdownYears": 0,
+    "annualWithdrawalCents": 0,
+    "annualWithdrawalInflationRateBasisPoints": 300,
+    "items": [
+      {
+        "id": "session-item-2",
+        "name": "Roth IRA",
+        "amountCents": 3000000,
+        "currency": "USD",
+        "annualReturnRateBasisPoints": 700,
+        "annualContributionCents": 700000,
+        "inflateAnnualContribution": false,
+        "sortOrder": 0
+      },
+      {
+        "name": "Brokerage (no ID)",
+        "amountCents": 2000000,
+        "currency": "USD",
+        "annualReturnRateBasisPoints": 650,
+        "annualContributionCents": 300000,
+        "sortOrder": 1
+      },
+      {
+        "id": "session-item-2",
+        "name": "Savings (duplicate ID)",
+        "amountCents": 1000000,
+        "currency": "USD",
+        "annualReturnRateBasisPoints": 400,
+        "annualContributionCents": 0,
+        "inflateAnnualContribution": false,
+        "sortOrder": 2
+      }
+    ]
+  },
+  "ui": {
+    "savingYears": "10",
+    "drawdownYears": "0",
+    "annualWithdrawal": "0.00",
+    "withdrawalInflationRate": "3.00",
+    "householdPlan": false,
+    "people": [
+      {
+        "id": "person-1",
+        "name": "Person 1",
+        "savingYears": "10"
+      },
+      {
+        "id": "person-2",
+        "name": "Person 2",
+        "savingYears": "10"
+      }
+    ],
+    "gapWithdrawal": "0.00",
+    "itemizeExpenses": false,
+    "expenses": [
+      {
+        "id": "expense-1",
+        "name": "Housing",
+        "amount": "",
+        "inflationRate": "",
+        "fromYear": "",
+        "toYear": ""
+      },
+      {
+        "id": "expense-2",
+        "name": "Food",
+        "amount": "",
+        "inflationRate": "",
+        "fromYear": "",
+        "toYear": ""
+      },
+      {
+        "id": "expense-3",
+        "name": "Healthcare",
+        "amount": "",
+        "inflationRate": "",
+        "fromYear": "",
+        "toYear": ""
+      },
+      {
+        "id": "expense-4",
+        "name": "Travel",
+        "amount": "",
+        "inflationRate": "",
+        "fromYear": "",
+        "toYear": ""
+      },
+      {
+        "id": "expense-5",
+        "name": "Taxes",
+        "amount": "",
+        "inflationRate": "",
+        "fromYear": "",
+        "toYear": ""
+      },
+      {
+        "id": "expense-6",
+        "name": "Other",
+        "amount": "",
+        "inflationRate": "",
+        "fromYear": "",
+        "toYear": ""
+      }
+    ],
+    "mortgageEnabled": false,
+    "mortgage": {
+      "balance": "",
+      "rate": "",
+      "payment": ""
     },
-    {
-      "name": "Brokerage (no ID)",
-      "amountCents": 2000000,
-      "currency": "USD",
-      "annualReturnRateBasisPoints": 650,
-      "annualContributionCents": 300000,
-      "sortOrder": 1
+    "itemTimestamps": {
+      "session-item-2": {
+        "createdAt": "2026-01-01T00:00:00Z",
+        "updatedAt": "2026-01-01T00:00:00Z"
+      }
     },
-    {
-      "id": "session-item-2",
-      "name": "Savings (duplicate ID)",
-      "amountCents": 1000000,
-      "currency": "USD",
-      "annualReturnRateBasisPoints": 400,
-      "annualContributionCents": 0,
-      "inflateAnnualContribution": false,
-      "sortOrder": 2,
-      "createdAt": "2026-01-01T00:00:00Z",
-      "updatedAt": "2026-01-01T00:00:00Z"
-    }
-  ]
+    "lastSessionItemNumber": 2
+  }
 }
